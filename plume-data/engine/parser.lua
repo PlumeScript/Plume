@@ -326,6 +326,19 @@ return function (plume)
 				if cb(pos) == 36 then
 					local save = pos
 					pos = pos + 1 -- W(P"$") consumed, idn starts after it
+					-- `$(...)` : an eval group nested inside an expression (#1307)
+					if cb(pos) == 40 then
+						pos = pos + 1
+						local v = r_layer1()
+						if v == nil then pos = save return nil end
+						if cb(pos) ~= 41 then pos = save return nil end
+						pos = pos + 1
+						v[1].warning = WARN_UNNEC_EVAL
+						v[1].warningHint = HINT_UNNEC_EVAL
+						v[1].issues = { 547 }
+						v[1].bpos = save
+						return v
+					end
 					local v = r_idn()
 					if v == nil then pos = save return nil end
 					v[1].warning = WARN_UNNEC_EVAL

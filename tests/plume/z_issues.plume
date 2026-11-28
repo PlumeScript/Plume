@@ -1462,3 +1462,47 @@ $(len(r[1]))
 /// Output
 2
 /// End
+
+/// Test #1307-1 a nested call in an expression with a `$(...)` named-arg value
+// r_safeidn (the `$` expression parser, makeALU) handled `$`+identifier but
+// not `$`+`(`: an eval group `$(...)` nested inside an expression (here the
+// value of a named arg of a nested call) failed to parse, the whole call was
+// dropped and the line degenerated into an identifier + text. Reading that
+// value crashed the VM (CHECK_IS_TEXT on a closure, nil positionalParamCount).
+macro g(k: 1)
+	$k
+end
+macro f(x)
+	$x
+end
+$(f(g(k: $( "hi" ))))
+/// Output
+hi
+/// End
+
+/// Test #1307-2 composite factory: a factory passed as a parameter, re-inserted, get reads the source
+// Self-contained reconstruction of the cqfd QuestionFactory composition: a
+// factory that receives an instantiated factory as a positional parameter,
+// re-inserts it in `parameters:`, and whose get reads the source question to
+// build a new one. The nested call `compositeFactory($(makeSource),
+// midIn: $( "X" ))` in the line-eval form carries the `$(...)` eval group
+// that triggered #1307 (pre-fix the call was dropped, `compositeFactory`
+// was called implicitly with 0 args).
+macro makeSource(hi)
+	(label: $(hi), letters: (A, B, C))
+end
+macro compositeFactory(sourceFactory, midIn: default)
+	parameters: do
+	- $sourceFactory
+	end
+	get: macro()
+		let source = $sourceFactory("base")
+		(label: $(source.label), count: $(len(source.letters)), extra: $(midIn))
+	end
+end
+let f = $ compositeFactory($(makeSource), midIn: $( "X" ))
+let q = $ f.get()
+$(type(q)) $(q.extra) $(q.count)
+/// Output
+table X 3
+/// End
